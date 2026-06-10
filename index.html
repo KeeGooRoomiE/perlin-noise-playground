@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Perlin Noise Playground</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f5f5; color: #1a1a1a; line-height: 1.6; }
+    .container { max-width: 1200px; margin: 0 auto; padding: 0 20px; }
+    h1 { font-size: 32px; font-weight: 700; margin-bottom: 12px; color: #000; }
+    h2 { font-size: 24px; font-weight: 600; margin-bottom: 20px; margin-top: 40px; color: #000; }
+    h3 { font-size: 18px; font-weight: 600; margin-bottom: 12px; color: #1a1a1a; }
+    p { margin-bottom: 16px; color: #333; }
+    a { color: #0066cc; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code { background: #f0f0f0; padding: 2px 6px; border-radius: 3px; font-family: 'Monaco', monospace; font-size: 13px; color: #0066cc; }
+    pre { background: #f0f0f0; padding: 16px; border-radius: 6px; overflow-x: auto; margin-bottom: 16px; font-size: 12px; line-height: 1.5; }
+    pre code { background: none; padding: 0; color: #1a1a1a; }
+    ul, ol { margin-left: 20px; margin-bottom: 16px; }
+    li { margin-bottom: 8px; color: #333; }
+    .hero { padding: 60px 20px; text-align: center; }
+    .hero h1 { font-size: 40px; margin-bottom: 16px; }
+    .hero-subtitle { font-size: 18px; color: #666; margin-bottom: 30px; }
+    .divider { height: 1px; background: #ddd; margin: 40px 0; }
+    .info-box { background: rgba(0, 102, 204, 0.05); border-left: 2px solid #0066cc; padding: 12px 16px; margin: 16px 0; border-radius: 4px; font-size: 13px; line-height: 1.6; color: #333; }
+    .playground { display: grid; grid-template-columns: 320px 1fr; gap: 30px; margin-bottom: 60px; min-height: 700px; }
+    .controls { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 20px; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; max-height: 700px; height: fit-content; }
+    .control-group { display: flex; flex-direction: column; gap: 8px; }
+    .control-label { font-size: 12px; text-transform: uppercase; color: #999; font-weight: 600; letter-spacing: 0.5px; }
+    input[type="text"] { width: 100%; padding: 8px; border: 1px solid #ddd; background: #fff; color: #1a1a1a; border-radius: 4px; font-size: 12px; font-family: 'Monaco', monospace; }
+    input[type="text"]:focus { outline: none; border-color: #0066cc; box-shadow: 0 0 0 2px rgba(0, 102, 204, 0.1); }
+    input[type="range"] { width: 100%; padding: 0; height: 4px; cursor: pointer; accent-color: #0066cc; }
+    .range-value { font-size: 12px; color: #666; display: flex; justify-content: space-between; }
+    .range-label { font-weight: 500; }
+    .range-number { color: #0066cc; font-weight: 600; }
+    button { padding: 10px; background: transparent; border: 1px solid #0066cc; color: #0066cc; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: 500; transition: all 0.2s; }
+    button:hover { background: rgba(0, 102, 204, 0.05); border-color: #0052a3; }
+    button.full-width { width: 100%; }
+    select { width: 100%; padding: 8px; border: 1px solid #ddd; background: #fff; color: #1a1a1a; border-radius: 4px; font-size: 12px; cursor: pointer; }
+    select:focus { outline: none; border-color: #0066cc; box-shadow: 0 0 0 2px rgba(0, 102, 204, 0.1); }
+    .canvas-container { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 20px; display: flex; flex-direction: column; overflow: hidden; }
+    .canvas-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .view-label { font-size: 12px; color: #666; font-weight: 500; }
+    canvas { width: 100%; height: 100%; border-radius: 4px; flex: 1; background: #fff; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+    table th { background: #f0f0f0; padding: 12px; text-align: left; font-weight: 600; border: 1px solid #ddd; }
+    table td { padding: 12px; border: 1px solid #ddd; color: #333; }
+    footer { text-align: center; margin-top: 80px; padding-top: 30px; border-top: 1px solid #ddd; color: #999; font-size: 13px; }
+    footer a { color: #0066cc; font-weight: 500; }
+    @media (max-width: 900px) { .playground { grid-template-columns: 1fr; } .controls { max-height: none; order: -1; } }
+  </style>
+</head>
+<body>
+  <div class="hero">
+    <div class="container">
+      <h1>🌫️ Perlin Noise</h1>
+      <p class="hero-subtitle">The algorithm Hollywood invented for Minecraft</p>
+    </div>
+  </div>
+
+  <div class="container">
+
+    <section>
+      <h2>What Is Perlin Noise?</h2>
+      <p>In 1983, Ken Perlin was working on visual effects for <em>Tron</em>. He needed textures that didn't look hand-drawn. Drawing by hand was slow, so he wrote a function.</p>
+      <p>That function is now called Perlin Noise. It underlies almost every procedural generation you've ever seen — not just in games.</p>
+      <p>The idea is simple: take a point's coordinates, run them through an interpolation function, get a number from 0 to 1. Neighboring points produce similar numbers, distant points diverge. The result is smooth noise — not random static, but structured randomness.</p>
+    </section>
+
+    <div class="divider"></div>
+
+    <section>
+      <h2>How It Works</h2>
+      <p>For any point <code>(x, y)</code>, Perlin Noise finds the surrounding grid cell, generates gradient vectors at each corner, and interpolates between them using a smooth fade curve.</p>
+
+      <h3>The Core Formula</h3>
+      <pre><code>// Fade curve (smoothstep)
+f(t) = 6t⁵ − 15t⁴ + 10t³
+
+// For point (x, y):
+xi = floor(x),  xf = x - xi   // integer + fractional parts
+u = fade(xf),   v = fade(yf)
+
+// Interpolate between 4 corners
+n = lerp(
+  lerp(hash(xi,   yi),   hash(xi+1, yi),   u),
+  lerp(hash(xi, yi+1),   hash(xi+1, yi+1), u),
+  v
+)</code></pre>
+
+      <h3>Octaves</h3>
+      <p>A single noise layer gives you a gentle landscape. Stack several layers with different frequencies and amplitudes — those are called <strong>octaves</strong>. The first octave defines large-scale terrain, the second adds hills, the third adds detail:</p>
+      <pre><code>value = 0
+amplitude = 1
+frequency = 1
+
+for each octave:
+    value     += noise(x * frequency, y * frequency) * amplitude
+    amplitude *= 0.5      // each layer quieter
+    frequency *= 2.0      // each layer more detailed</code></pre>
+
+      <div class="info-box">
+        Four lines of code, and you already have something that looks like a landscape. This is exactly how terrain generation works in Minecraft, No Man's Sky, and virtually every roguelike.
+      </div>
+    </section>
+
+    <div class="divider"></div>
+
+    <section>
+      <h2>Key Concepts</h2>
+
+      <h3>Seed</h3>
+      <p>The same seed always produces the same noise field. This is how games generate deterministic worlds — the entire Minecraft world is encoded in a single number. Change one digit and you get a completely different universe.</p>
+
+      <h3>Scale</h3>
+      <p>Controls how "zoomed in" you are on the noise field. Low scale = large features (continents). High scale = fine detail (pebbles). Most generators use multiple scales at once via octaves.</p>
+
+      <h3>Persistence & Octaves</h3>
+      <p>Persistence controls how much each successive octave contributes. With persistence = 0.5, each octave is half as loud as the previous. More octaves = more detail, but diminishing returns quickly.</p>
+    </section>
+
+    <div class="divider"></div>
+
+    <section>
+      <h2>Try It Yourself</h2>
+      <p>Switch between 2D and 3D views. In 3D, the noise field becomes a displacement map — the plane bends like cloth, pushed down by low values and lifted by high ones. Amplitude controls how dramatic the deformation is.</p>
+
+      <div class="playground">
+        <div class="controls">
+          <div class="control-group">
+            <div class="control-label">Seed</div>
+            <input type="text" id="seed" value="42" placeholder="e.g., 42, minecraft" oninput="updateNoise()">
+          </div>
+          <button onclick="randomSeed()" class="full-width">🎲 Random Seed</button>
+          <div class="control-group">
+            <div class="range-value">
+              <span class="range-label">Octaves</span>
+              <span class="range-number" id="octavesVal">3</span>
+            </div>
+            <input type="range" id="octaves" min="1" max="5" value="3" step="1" oninput="updateOctaves()">
+          </div>
+          <div class="control-group">
+            <div class="range-value">
+              <span class="range-label">Scale</span>
+              <span class="range-number" id="scaleVal">30</span>
+            </div>
+            <input type="range" id="scale" min="5" max="50" value="30" step="1" oninput="updateScale()">
+          </div>
+          <div class="control-group">
+            <div class="control-label">Palette</div>
+            <select id="palette" onchange="updatePalette()">
+              <option value="monochrome">Monochrome</option>
+              <option value="minecraft">Minecraft</option>
+              <option value="gradient">Gradient</option>
+              <option value="random">Random</option>
+            </select>
+          </div>
+          <div class="control-group">
+            <div class="range-value">
+              <span class="range-label">Amplitude <span style="color:#999;font-weight:400">(3D only)</span></span>
+              <span class="range-number" id="amplitudeVal">10</span>
+            </div>
+            <input type="range" id="amplitude" min="0" max="50" value="10" step="1" oninput="updateAmplitude()">
+          </div>
+        </div>
+        <div class="canvas-container">
+          <div class="canvas-header">
+            <span class="view-label" id="viewLabel">2D View</span>
+            <button onclick="toggleView()" style="width: 120px; padding: 6px; margin: 0;">Switch to 3D</button>
+          </div>
+          <canvas id="canvas"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <div class="divider"></div>
+
+    <section>
+      <h2>Understanding the Parameters</h2>
+
+      <h3>Octaves</h3>
+      <p>Try setting octaves to 1 — you'll see very smooth, gentle variation. Increase to 4–5 and sharp details emerge. Each additional octave doubles the frequency and halves the contribution. Beyond 5–6 octaves the visual difference becomes negligible but the computation keeps growing.</p>
+
+      <h3>Scale</h3>
+      <p>Think of scale as a zoom level over the noise field. Low values (5–15) give you coarse, continental shapes. High values (40–50) zoom in so close that the whole canvas shows just a tiny patch — everything looks uniform and smooth.</p>
+
+      <h3>Amplitude (3D)</h3>
+      <p>At zero, the plane is perfectly flat — just the noise colors projected onto an isometric surface. As amplitude increases, the plane deforms like a cloth being pushed from below. High-value regions rise, low-value regions sink.</p>
+    </section>
+
+    <div class="divider"></div>
+
+    <section>
+      <h2>Real-World Applications</h2>
+
+      <h3>Terrain & World Generation</h3>
+      <p>Minecraft, No Man's Sky, Dwarf Fortress — all use layered noise for terrain. Elevation, moisture, temperature: each is a separate noise field. Their combination determines biomes.</p>
+
+      <h3>Texture Synthesis</h3>
+      <p>Marble, wood grain, clouds, fire — classic shader techniques that feed noise into color ramps. Ken Perlin himself used it for the Tron light cycles in 1982.</p>
+
+      <h3>Animation & Motion</h3>
+      <p>Camera shake, NPC wandering paths, wind effects on foliage — smooth random motion without abrupt jumps. Sample noise over time instead of 2D space and you get organic-looking animation curves.</p>
+
+      <h3>Procedural Placement</h3>
+      <p>When building the forest in Raygate, the first thing I wrote was a noise sampler for tree placement. Pure <code>random()</code> gives you chaos; noise gives you structure that looks alive — clusters, clearings, density gradients.</p>
+    </section>
+
+    <div class="divider"></div>
+
+    <section>
+      <h2>Complexity & Performance</h2>
+      <p>Perlin Noise is cheap. A single sample is O(1) — a handful of multiplications and a table lookup. The cost scales with octaves and resolution, not with the size of the world being generated.</p>
+
+      <table>
+        <thead>
+          <tr><th>Operation</th><th>Cost</th><th>Notes</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Single sample (1 octave)</td><td>O(1)</td><td>~20 float ops</td></tr>
+          <tr><td>Single sample (N octaves)</td><td>O(N)</td><td>Each octave doubles frequency</td></tr>
+          <tr><td>Full 128×128 grid, 3 octaves</td><td>~50k ops</td><td>Instant on modern hardware</td></tr>
+          <tr><td>Full 1024×1024 grid, 6 octaves</td><td>~6M ops</td><td>~10ms on CPU, ~0.1ms on GPU</td></tr>
+        </tbody>
+      </table>
+
+      <p>For real-time applications, noise is typically computed on the GPU in a fragment shader — the entire operation collapses to a single draw call regardless of resolution.</p>
+    </section>
+
+    <footer>
+      <p>Perlin Noise Playground by <a href="https://github.com/KeeGooRoomiE">keegooroomie</a></p>
+      <p style="margin-top: 12px; font-size: 12px; color: #bbb;">Part of the <a href="https://github.com/KeeGooRoomiE" style="color:#bbb">Algorithms Lab</a> series</p>
+    </footer>
+
+  </div>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    let is3D = false, noiseGrid = [], gridWidth = 0, gridHeight = 0;
+
+    function resizeCanvas() {
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = rect.width * window.devicePixelRatio;
+      canvas.height = rect.height * window.devicePixelRatio;
+      ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+    }
+
+    window.addEventListener('resize', () => { resizeCanvas(); updateNoise(); });
+    resizeCanvas();
+
+    function seededRandom(seed) { const x = Math.sin(seed) * 10000; return x - Math.floor(x); }
+
+    function perlinNoise(x, y, seed) {
+      const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+      const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+      const hash = (i, j) => seededRandom((i * 73856093) ^ (j * 19349663) ^ seed);
+      const n00 = hash(xi, yi), n10 = hash(xi + 1, yi), n01 = hash(xi, yi + 1), n11 = hash(xi + 1, yi + 1);
+      const nx0 = n00 * (1 - u) + n10 * u, nx1 = n01 * (1 - u) + n11 * u;
+      return nx0 * (1 - v) + nx1 * v;
+    }
+
+    function lerp(a, b, t) { return a * (1 - t) + b * t; }
+
+    function hslToRgb(h, s, l) {
+      s /= 100; l /= 100;
+      const k = n => (n + h / 30) % 12;
+      const a = s * Math.min(l, 1 - l);
+      const f = n => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+      return [Math.round(255 * f(0)), Math.round(255 * f(8)), Math.round(255 * f(4))];
+    }
+
+    function getColor(value, palette) {
+      if (palette === 'monochrome') {
+        const gray = Math.floor(value * 255);
+        return [gray, gray, gray];
+      } else if (palette === 'minecraft') {
+        const colors = [[30, 90, 150], [100, 150, 200], [150, 120, 80], [80, 140, 60], [120, 120, 120]];
+        if (value < 0.3) return lerpColor(colors[0], colors[1], value / 0.3);
+        else if (value < 0.4) return lerpColor(colors[1], colors[2], (value - 0.3) / 0.1);
+        else if (value < 0.6) return lerpColor(colors[2], colors[3], (value - 0.4) / 0.2);
+        else return lerpColor(colors[3], colors[4], (value - 0.6) / 0.4);
+      } else if (palette === 'gradient') {
+        const c1 = [0, 100, 200], c2 = [200, 100, 0];
+        return lerpColor(c1, c2, value);
+      } else if (palette === 'random') {
+        return hslToRgb(value * 360, 70, 50);
+      }
+    }
+
+    function lerpColor(c1, c2, t) {
+      return [Math.floor(lerp(c1[0], c2[0], t)), Math.floor(lerp(c1[1], c2[1], t)), Math.floor(lerp(c1[2], c2[2], t))];
+    }
+
+    function generateNoise() {
+      const seed = document.getElementById('seed').value;
+      const octaves = parseInt(document.getElementById('octaves').value);
+      const scale = parseInt(document.getElementById('scale').value);
+      const seedHash = seed.split('').reduce((a, b) => { a = ((a << 5) - a) + b.charCodeAt(0); return a & a; }, 0);
+
+      gridWidth = 128;
+      gridHeight = 128;
+      noiseGrid = [];
+
+      for (let y = 0; y < gridHeight; y++) {
+        for (let x = 0; x < gridWidth; x++) {
+          let value = 0, amplitude = 1, frequency = 1, maxValue = 0;
+          for (let oct = 0; oct < octaves; oct++) {
+            value += perlinNoise((x / scale) * frequency, (y / scale) * frequency, seedHash + oct) * amplitude;
+            maxValue += amplitude;
+            amplitude *= 0.5;
+            frequency *= 2;
+          }
+          noiseGrid.push(Math.max(0, Math.min(1, value / maxValue)));
+        }
+      }
+
+      if (is3D) render3D(); else render2D();
+    }
+
+    function render2D() {
+      const palette = document.getElementById('palette').value;
+      const width = canvas.getBoundingClientRect().width;
+      const height = canvas.getBoundingClientRect().height;
+
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, width, height);
+
+      const maxSize = Math.min(width, height) * 0.85;
+      const scale = maxSize / Math.max(gridWidth, gridHeight);
+      const offsetX = (width - gridWidth * scale) / 2;
+      const offsetY = (height - gridHeight * scale) / 2;
+
+      const tempCanvas = document.createElement('canvas');
+      tempCanvas.width = gridWidth;
+      tempCanvas.height = gridHeight;
+      const tempCtx = tempCanvas.getContext('2d');
+      const imageData = tempCtx.createImageData(gridWidth, gridHeight);
+      const data = imageData.data;
+
+      for (let i = 0; i < noiseGrid.length; i++) {
+        const rgb = getColor(noiseGrid[i], palette);
+        data[i * 4] = rgb[0]; data[i * 4 + 1] = rgb[1]; data[i * 4 + 2] = rgb[2]; data[i * 4 + 3] = 255;
+      }
+
+      tempCtx.putImageData(imageData, 0, 0);
+      ctx.drawImage(tempCanvas, offsetX, offsetY, gridWidth * scale, gridHeight * scale);
+    }
+
+    function render3D() {
+      const palette = document.getElementById('palette').value;
+      const width = canvas.getBoundingClientRect().width;
+      const height = canvas.getBoundingClientRect().height;
+      const amplitudeValue = parseInt(document.getElementById('amplitude').value);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, width, height);
+
+      const step = 4;
+      const angle = Math.PI / 6;
+      const cosA = Math.cos(angle);
+      const sinA = Math.sin(angle);
+      const scale = 2;
+
+      const isoX = (x, y) => (x - y) * cosA * scale;
+      const isoY = (x, y, z) => (x + y) * sinA * scale - z;
+
+      const getZ = (gx, gy) => {
+        const idx = Math.min(gy * gridWidth + gx, noiseGrid.length - 1);
+        return noiseGrid[idx] * amplitudeValue;
+      };
+
+      const flatW = (gridWidth + gridHeight) * cosA * scale;
+      const flatH = (gridWidth + gridHeight) * sinA * scale;
+      const offsetX = (width - flatW) / 2 + gridHeight * cosA * scale;
+      const offsetY = (height - flatH) / 2 + amplitudeValue;
+
+      for (let gy = 0; gy < gridHeight - step; gy += step) {
+        for (let gx = 0; gx < gridWidth - step; gx += step) {
+          const z00 = getZ(gx,        gy);
+          const z10 = getZ(gx + step, gy);
+          const z01 = getZ(gx,        gy + step);
+          const z11 = getZ(gx + step, gy + step);
+
+          const x0 = isoX(gx,        gy)        + offsetX;
+          const x1 = isoX(gx + step, gy)        + offsetX;
+          const x2 = isoX(gx + step, gy + step) + offsetX;
+          const x3 = isoX(gx,        gy + step) + offsetX;
+
+          const y0 = isoY(gx,        gy,        z00) + offsetY;
+          const y1 = isoY(gx + step, gy,        z10) + offsetY;
+          const y2 = isoY(gx + step, gy + step, z11) + offsetY;
+          const y3 = isoY(gx,        gy + step, z01) + offsetY;
+
+          const cx = Math.min(Math.round(gx + step / 2), gridWidth - 1);
+          const cy = Math.min(Math.round(gy + step / 2), gridHeight - 1);
+          const val = noiseGrid[cy * gridWidth + cx];
+          const rgb = getColor(val, palette);
+
+          ctx.beginPath();
+          ctx.moveTo(x0, y0);
+          ctx.lineTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.lineTo(x3, y3);
+          ctx.closePath();
+          ctx.fillStyle = `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
+          ctx.fill();
+        }
+      }
+    }
+
+    function updateOctaves() { document.getElementById('octavesVal').textContent = document.getElementById('octaves').value; generateNoise(); }
+    function updateScale() { document.getElementById('scaleVal').textContent = document.getElementById('scale').value; generateNoise(); }
+    function updatePalette() { generateNoise(); }
+    function updateAmplitude() { document.getElementById('amplitudeVal').textContent = document.getElementById('amplitude').value; if (is3D) render3D(); }
+    function updateNoise() { generateNoise(); }
+    function randomSeed() { document.getElementById('seed').value = Math.random().toString(36).substring(7); generateNoise(); }
+    function toggleView() {
+      is3D = !is3D;
+      document.getElementById('viewLabel').textContent = is3D ? '3D View' : '2D View';
+      document.querySelector('button[onclick="toggleView()"]').textContent = is3D ? 'Switch to 2D' : 'Switch to 3D';
+      generateNoise();
+    }
+
+    generateNoise();
+  </script>
+</body>
+</html>
